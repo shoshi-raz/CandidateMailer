@@ -1,0 +1,118 @@
+
+ <!DOCTYPE html>
+<html lang="he">
+<head>
+  <meta charset="UTF-8">
+  <title>יצירת טיוטות ב-Outlook</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="container">
+    <h2>Candidate Mailer</h2>
+
+    <form id="mailForm" enctype="multipart/form-data">
+      <label for="subject">נושא המייל</label>
+      <input type="text" id="subject" placeholder="נושא המייל" required>
+
+      <label>כתובות דוא"ל</label>
+      <div class="email-list" id="emailList"></div>
+      <button type="button" class="add-email-btn" id="addEmailBtn">הוסף כתובת דוא"ל</button>
+      <div class="note">ניתן להוסיף מספר כתובות, כל אחת בשדה נפרד</div>
+
+      <label for="body">גוף ההודעה</label>
+      <textarea id="body" placeholder="כתוב/י כאן את תוכן ההודעה" required></textarea>
+
+      <label for="attachmentFile">קובץ מצורף</label>
+      <input type="file" id="attachmentFile" required>
+
+      <button type="submit">שלח</button>
+    </form>
+
+    <div id="errorMsg"></div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const form = document.getElementById('mailForm');
+      const errorMsg = document.getElementById('errorMsg');
+      const emailList = document.getElementById('emailList');
+      const addEmailBtn = document.getElementById('addEmailBtn');
+
+      // פונקציה להוספת שדה אימייל חדש
+      function addEmailField(value = '') {
+        const div = document.createElement('div');
+        div.className = 'email-item';
+        div.innerHTML = `
+          <input type="text" class="email-input" placeholder="example@mail.com" value="${value}" required>
+          <button type="button" class="remove-btn">X</button>
+        `;
+        const removeBtn = div.querySelector('.remove-btn');
+        removeBtn.addEventListener('click', () => div.remove());
+        emailList.appendChild(div);
+      }
+
+      // הוספת שדה אימייל ראשון כברירת מחדל
+      addEmailField();
+
+      addEmailBtn.addEventListener('click', () => addEmailField());
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errorMsg.innerText = '';
+
+        const subject = document.getElementById('subject').value.trim();
+        const body = document.getElementById('body').value.trim();
+        const fileInput = document.getElementById('attachmentFile');
+        const file = fileInput.files[0];
+
+        if (!subject) { errorMsg.innerText = 'יש למלא נושא המייל.'; return; }
+        if (!body) { errorMsg.innerText = 'יש למלא את גוף ההודעה.'; return; }
+        if (!file) { errorMsg.innerText = 'יש לבחור קובץ מצורף.'; return; }
+
+        // קריאת כל כתובות האימייל
+        const recipients = Array.from(document.querySelectorAll('.email-input'))
+                                .map(input => input.value.trim())
+                                .filter(email => email);
+
+        if (recipients.length === 0) {
+          errorMsg.innerText = 'יש להזין לפחות כתובת דוא"ל אחת.';
+          return;
+        }
+
+        // בדיקה בסיסית של תקינות אימייל
+        const invalidEmails = recipients.filter(email => !/^\S+@\S+\.\S+$/.test(email));
+        if (invalidEmails.length > 0) {
+          errorMsg.innerText = 'כתובות דוא"ל לא תקינות: ' + invalidEmails.join(', ');
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("subject", subject);
+        formData.append("recipients", JSON.stringify(recipients));
+        formData.append("body", body);
+        formData.append("attachmentFile", file);
+
+        try {
+          const response = await fetch('http://localhost:8000/upload', { method: 'POST', body: formData });
+          if (!response.ok) throw new Error(response.statusText);
+
+          const result = await response.json();
+          if (result.status === 'success') {
+            alert('הטיוטות נוצרו בהצלחה ב-Outlook!');
+            form.reset();
+            emailList.innerHTML = '';
+            addEmailField();
+          } else {
+            errorMsg.innerText = 'שגיאה: ' + result.message;
+          }
+        } catch (err) {
+          errorMsg.innerText = 'שגיאה בחיבור ל-Desktop Helper: ' + err;
+        }
+      });
+    });
+  </script>
+
+</body>
+</html>
+
